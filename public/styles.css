@@ -165,6 +165,32 @@ svg {
   font-size: 16px;
 }
 
+.topbar-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.account {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-left: 10px;
+  border-left: 1px solid var(--border);
+}
+
+.account[hidden] {
+  display: none;
+}
+
+.account .who {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-3);
+  white-space: nowrap;
+}
+
 .tabs {
   display: flex;
   gap: 4px;
@@ -173,6 +199,160 @@ svg {
   background: var(--surface-2);
   border: 1px solid var(--border);
 }
+
+/* ---------- 登录门禁 ---------- */
+
+.gate {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: var(--bg);
+  background-image: radial-gradient(900px 500px at 8% -10%, var(--bg-grad-1), transparent 65%),
+    radial-gradient(800px 500px at 100% 0%, var(--bg-grad-2), transparent 60%);
+}
+
+.gate-card {
+  width: min(380px, 100%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 32px 28px 26px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  box-shadow: var(--shadow-lg);
+  animation: fade-up 0.3s ease both;
+}
+
+.gate-mark {
+  width: 44px;
+  height: 44px;
+  border-radius: 13px;
+  margin-bottom: 8px;
+}
+
+.gate-mark svg {
+  width: 24px;
+  height: 24px;
+}
+
+.gate-card h1 {
+  font-size: 21px;
+  letter-spacing: -0.01em;
+}
+
+.gate-sub {
+  color: var(--text-3);
+  font-size: 13.5px;
+  margin-bottom: 16px;
+}
+
+.gate-field {
+  width: 100%;
+  padding: 0;
+  margin-bottom: 14px;
+  align-items: stretch;
+}
+
+.password-wrap {
+  position: relative;
+}
+
+.password-wrap input {
+  width: 100%;
+  padding: 10px 42px 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface-2);
+  outline: none;
+  transition: border-color 0.15s, box-shadow 0.15s, background 0.15s;
+}
+
+.password-wrap input:focus {
+  border-color: var(--brand);
+  background: var(--surface);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand) 18%, transparent);
+}
+
+.password-wrap input.is-invalid {
+  border-color: var(--danger);
+}
+
+.reveal {
+  position: absolute;
+  top: 50%;
+  right: 6px;
+  transform: translateY(-50%);
+  width: 30px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-3);
+  cursor: pointer;
+}
+
+.reveal:hover {
+  background: var(--surface-3);
+  color: var(--text);
+}
+
+.reveal svg {
+  width: 17px;
+  height: 17px;
+}
+
+.gate-submit {
+  width: 100%;
+  justify-content: center;
+  padding: 10px;
+}
+
+.gate-hint {
+  margin-top: 14px;
+  font-size: 12px;
+  color: var(--text-3);
+  text-align: center;
+}
+
+.gate-hint code {
+  font-size: 11.5px;
+  padding: 1px 5px;
+  border-radius: 5px;
+  background: var(--surface-3);
+}
+
+.gate.shake {
+  animation: shake 0.36s ease;
+}
+
+/* 未登录（只读访客）时隐藏编辑入口 */
+body.is-guest .admin-only,
+body.is-guest .item-actions {
+  display: none;
+}
+
+body.is-guest .check {
+  opacity: 0.55;
+}
+
+@keyframes shake {
+  20%,
+  60% {
+    transform: translateX(-6px);
+  }
+  40%,
+  80% {
+    transform: translateX(6px);
+  }
+}
+
 
 .tab {
   border: 0;
@@ -1174,6 +1354,23 @@ svg {
   .tabs {
     flex: 1;
     justify-content: space-between;
+  }
+
+  .topbar-right {
+    gap: 6px;
+  }
+
+  .account .who {
+    display: none;
+  }
+
+  .account {
+    padding-left: 6px;
+  }
+
+  .account .btn {
+    padding: 6px 9px;
+    font-size: 12.5px;
   }
 
   .tab {

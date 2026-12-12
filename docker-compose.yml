@@ -6,6 +6,9 @@ services:
       - "3000:3000"
     environment:
       TZ: Asia/Shanghai
+      # 管理员密码：留空则不启用登录（任何人都能编辑，仅建议内网使用）
+      # 建议改成本地 .env 文件里的 ADMIN_PASSWORD，不要直接提交到 git
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
     volumes:
       - tasklist-data:/data
     restart: unless-stopped

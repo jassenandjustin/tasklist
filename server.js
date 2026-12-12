@@ -2,6 +2,7 @@ import http from 'node:http';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
 import {
   today,
   listHabits,
@@ -39,6 +40,100 @@ class HttpError extends Error {
 }
 
 const isDate = (v) => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v));
+
+/* ---------- 管理员密码登录 ---------- */
+
+const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD ?? '';
+const AUTH_ENABLED = ADMIN_PASSWORD.length > 0;
+const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000; // 30 天
+const SESSION_COOKIE = 'tasklist_session';
+const SESSION_SECRET = createHash('sha256')
+  .update(`tasklist-session:${ADMIN_PASSWORD}`)
+  .digest('hex');
+
+const LOGIN_MAX_FAILS = 5;
+const LOGIN_WINDOW_MS = 10 * 60 * 1000;
+const loginFails = new Map();
+
+if (!AUTH_ENABLED) {
+  console.warn(
+    '[tasklist] 未设置 ADMIN_PASSWORD，管理功能对所有人开放（仅建议内网使用）。' +
+      '请在 docker-compose.yml 的 environment 中设置 ADMIN_PASSWORD 以开启登录。',
+  );
+}
+
+function digest(value) {
+  return createHash('sha256').update(String(value)).digest();
+}
+
+function passwordMatches(input) {
+  // 长度不同时 digest() 结果仍等长，可安全做定长比较
+  return timingSafeEqual(digest(input), digest(ADMIN_PASSWORD));
+}
+
+function signSession(expiresAt) {
+  return createHmac('sha256', SESSION_SECRET).update(String(expiresAt)).digest('hex');
+}
+
+function makeSessionValue() {
+  const expiresAt = Date.now() + SESSION_TTL_MS;
+  const sig = signSession(expiresAt);
+  return `${expiresAt}.${sig}`;
+}
+
+function parseCookies(header = '') {
+  const out = {};
+  for (const part of header.split(';')) {
+    const i = part.indexOf('=');
+    if (i === -1) continue;
+    out[part.slice(0, i).trim()] = decodeURIComponent(part.slice(i + 1).trim());
+  }
+  return out;
+}
+
+function isLoggedIn(req) {
+  if (!AUTH_ENABLED) return true;
+  const value = parseCookies(req.headers.cookie)[SESSION_COOKIE];
+  if (!value) return false;
+  const [expiresRaw, sig] = value.split('.');
+  const expiresAt = Number(expiresRaw);
+  if (!Number.isFinite(expiresAt) || expiresAt < Date.now() || !sig) return false;
+  const expected = signSession(expiresAt);
+  if (expected.length !== sig.length) return false;
+  return timingSafeEqual(Buffer.from(expected), Buffer.from(sig));
+}
+
+function sessionCookie(value, maxAgeSeconds) {
+  return `${SESSION_COOKIE}=${value}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAgeSeconds}`;
+}
+
+function clientKey(req) {
+  return req.socket.remoteAddress || 'unknown';
+}
+
+function tooManyFails(key) {
+  const entry = loginFails.get(key);
+  if (!entry) return false;
+  if (Date.now() - entry.at > LOGIN_WINDOW_MS) {
+    loginFails.delete(key);
+    return false;
+  }
+  return entry.count >= LOGIN_MAX_FAILS;
+}
+
+function recordFail(key) {
+  const entry = loginFails.get(key);
+  if (!entry || Date.now() - entry.at > LOGIN_WINDOW_MS) {
+    loginFails.set(key, { count: 1, at: Date.now() });
+  } else {
+    entry.count += 1;
+    entry.at = Date.now();
+  }
+}
+
+function requireAdmin(req) {
+  if (!isLoggedIn(req)) throw new HttpError(401, '请先登录管理员账号');
+}
 
 function requireText(value, field, max = 120) {
   if (typeof value !== 'string' || !value.trim()) throw new HttpError(400, `${field}不能为空`);
@@ -109,14 +204,47 @@ async function handleApi(req, res, url) {
 
   if (resource === 'health' && method === 'GET') return send(res, 200, { ok: true });
 
+  if (resource === 'auth') {
+    if (id === 'me' && method === 'GET') {
+      return send(res, 200, { enabled: AUTH_ENABLED, loggedIn: isLoggedIn(req) });
+    }
+    if (id === 'login' && method === 'POST') {
+      const key = clientKey(req);
+      if (tooManyFails(key)) throw new HttpError(429, '密码错误次数过多，请 10 分钟后再试');
+
+      if (!AUTH_ENABLED) {
+        return send(res, 200, { enabled: false, loggedIn: true });
+      }
+      const body = await readJson(req);
+      if (typeof body.password !== 'string' || !passwordMatches(body.password)) {
+        recordFail(key);
+        throw new HttpError(401, '密码错误');
+      }
+      loginFails.delete(key);
+      res.setHeader('Set-Cookie', sessionCookie(makeSessionValue(), SESSION_TTL_MS / 1000));
+      return send(res, 200, { enabled: true, loggedIn: true });
+    }
+    if (id === 'logout' && method === 'POST') {
+      res.setHeader('Set-Cookie', sessionCookie('', 0));
+      return send(res, 200, { ok: true });
+    }
+    throw new HttpError(404, '接口不存在');
+  }
+
   if (resource === 'state' && method === 'GET') {
-    return send(res, 200, { today: today(), habits: listHabits(), todos: listTodos() });
+    return send(res, 200, {
+      today: today(),
+      habits: listHabits(),
+      todos: listTodos(),
+      auth: { enabled: AUTH_ENABLED, loggedIn: isLoggedIn(req) },
+    });
   }
 
   if (resource === 'habits') {
     if (!id) {
       if (method === 'GET') return send(res, 200, listHabits());
       if (method === 'POST') {
+        requireAdmin(req);
         const body = habitPayload(await readJson(req));
         return send(res, 201, createHabit(body));
       }
@@ -126,6 +254,7 @@ async function handleApi(req, res, url) {
 
       if (action === 'check' && method === 'POST') {
         if (!getHabit(habitId)) throw new HttpError(404, '打卡项目不存在');
+        requireAdmin(req);
         const body = await readJson(req);
         const date = body.date === undefined ? today() : requireDate(body.date, '日期');
         const checked = body.checked === undefined ? true : Boolean(body.checked);
@@ -142,10 +271,12 @@ async function handleApi(req, res, url) {
           return send(res, 200, habit);
         }
         if (method === 'PUT') {
+          requireAdmin(req);
           if (!getHabit(habitId)) throw new HttpError(404, '打卡项目不存在');
           return send(res, 200, updateHabit(habitId, habitPayload(await readJson(req))));
         }
         if (method === 'DELETE') {
+          requireAdmin(req);
           if (!deleteHabit(habitId)) throw new HttpError(404, '打卡项目不存在');
           return send(res, 200, { ok: true });
         }
@@ -157,6 +288,7 @@ async function handleApi(req, res, url) {
     if (!id) {
       if (method === 'GET') return send(res, 200, listTodos());
       if (method === 'POST') {
+        requireAdmin(req);
         const body = todoPayload(await readJson(req));
         return send(res, 201, createTodo(body));
       }
@@ -166,6 +298,7 @@ async function handleApi(req, res, url) {
 
       if (action === 'done' && method === 'POST') {
         if (!getTodo(todoId)) throw new HttpError(404, '待办不存在');
+        requireAdmin(req);
         const body = await readJson(req);
         const date = body.date === undefined ? today() : requireDate(body.date, '日期');
         const done = body.done === undefined ? true : Boolean(body.done);
@@ -178,10 +311,12 @@ async function handleApi(req, res, url) {
           return send(res, 200, todo);
         }
         if (method === 'PUT') {
+          requireAdmin(req);
           if (!getTodo(todoId)) throw new HttpError(404, '待办不存在');
           return send(res, 200, updateTodo(todoId, todoPayload(await readJson(req))));
         }
         if (method === 'DELETE') {
+          requireAdmin(req);
           if (!deleteTodo(todoId)) throw new HttpError(404, '待办不存在');
           return send(res, 200, { ok: true });
         }

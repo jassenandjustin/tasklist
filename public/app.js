@@ -2,6 +2,7 @@ const state = {
   today: '',
   habits: [],
   todos: [],
+  auth: { enabled: false, loggedIn: true },
   homeFilter: 'all',
   adminFilter: 'all',
   showDone: false,
@@ -54,6 +55,14 @@ const els = {
   confirmText: document.getElementById('confirm-text'),
   confirmOk: document.getElementById('confirm-ok'),
 
+  account: document.getElementById('account'),
+  logoutBtn: document.getElementById('logout-btn'),
+  loginGate: document.getElementById('login-gate'),
+  loginForm: document.getElementById('login-form'),
+  loginPassword: document.getElementById('login-password'),
+  loginSubmit: document.getElementById('login-submit'),
+  loginReveal: document.getElementById('login-reveal'),
+
   toast: document.getElementById('toast'),
 };
 
@@ -72,17 +81,75 @@ async function api(path, { method = 'GET', body } = {}) {
     /* ignore */
   }
   if (!res.ok) {
-    throw new Error(data?.error || `请求失败（${res.status}）`);
+    const err = new Error(data?.error || `请求失败（${res.status}）`);
+    err.status = res.status;
+    if (res.status === 401 && !path.startsWith('/auth/')) {
+      state.auth = { enabled: true, loggedIn: false };
+      applyAuthUI();
+    }
+    throw err;
   }
   return data;
 }
+
+const canEdit = () => !state.auth.enabled || state.auth.loggedIn;
 
 async function refresh() {
   const data = await api('/state');
   state.today = data.today;
   state.habits = data.habits.map((h) => ({ ...h }));
   state.todos = data.todos.map((t) => ({ ...t }));
+  if (data.auth) state.auth = data.auth;
+  applyAuthUI();
   render();
+}
+
+function applyAuthUI() {
+  const needsLogin = state.auth.enabled && !state.auth.loggedIn;
+  els.loginGate.hidden = !needsLogin;
+  els.account.hidden = needsLogin;
+  document.body.classList.toggle('is-guest', needsLogin);
+  document.querySelectorAll('[data-action="add-habit"], [data-action="add-todo"]').forEach((btn) => {
+    btn.classList.toggle('admin-only', needsLogin);
+  });
+  if (needsLogin) requestAnimationFrame(() => els.loginPassword.focus());
+}
+
+async function login(event) {
+  event.preventDefault();
+  clearFieldErrors(els.loginForm);
+  const password = els.loginPassword.value;
+  if (!password) return fieldError(els.loginPassword, 'password', '请输入密码');
+
+  els.loginSubmit.disabled = true;
+  els.loginSubmit.textContent = '验证中…';
+  try {
+    await api('/auth/login', { method: 'POST', body: { password } });
+    els.loginForm.reset();
+    await refresh();
+    toast('已登录，欢迎回来');
+  } catch (err) {
+    els.loginPassword.classList.add('is-invalid');
+    fieldError(els.loginPassword, 'password', err.message || '密码错误');
+    els.loginGate.classList.remove('shake');
+    void els.loginGate.offsetWidth;
+    els.loginGate.classList.add('shake');
+    els.loginPassword.select();
+  } finally {
+    els.loginSubmit.disabled = false;
+    els.loginSubmit.textContent = '进入';
+  }
+}
+
+async function logout() {
+  try {
+    await api('/auth/logout', { method: 'POST' });
+  } catch {
+    /* 即使请求失败也退回登录页 */
+  }
+  state.auth = { enabled: true, loggedIn: false };
+  applyAuthUI();
+  toast('已退出登录');
 }
 
 let refreshTimer = null;
@@ -210,6 +277,8 @@ function renderHero() {
   els.heroPercent.textContent = `${percent}%`;
   const circumference = 2 * Math.PI * 50;
   els.ring.style.strokeDashoffset = String(circumference * (1 - percent / 100));
+  // 0% 时不要留下圆头端点的小圆点
+  els.ring.style.opacity = percent === 0 ? '0' : '1';
 }
 
 function habitItemHTML(habit, { showActions = true } = {}) {
@@ -586,8 +655,23 @@ function clearFieldErrors(form) {
 
 /* ---------------- global events ---------------- */
 
+const MUTATING_ACTIONS = [
+  'checkHabit',
+  'doneTodo',
+  'editHabit',
+  'deleteHabit',
+  'editTodo',
+  'deleteTodo',
+  'action',
+];
+
 document.addEventListener('click', (event) => {
   const target = event.target.closest('[data-check-habit], [data-done-todo], [data-edit-habit], [data-delete-habit], [data-edit-todo], [data-delete-todo], [data-action], [data-go], [data-close], [data-filter]');
+
+  if (target && !canEdit() && MUTATING_ACTIONS.some((key) => target.dataset[key] !== undefined)) {
+    toast('请先登录管理员账号', true);
+    return;
+  }
 
   if (target?.dataset.action === 'add-habit') return openHabitDialog(null);
   if (target?.dataset.action === 'add-todo') return openTodoDialog(null);
@@ -633,6 +717,15 @@ document.addEventListener('click', (event) => {
 
 els.habitForm.addEventListener('submit', submitHabit);
 els.todoForm.addEventListener('submit', submitTodo);
+els.loginForm.addEventListener('submit', login);
+els.logoutBtn.addEventListener('click', logout);
+els.loginReveal.addEventListener('click', () => {
+  const show = els.loginPassword.type === 'password';
+  els.loginPassword.type = show ? 'text' : 'password';
+  els.loginReveal.setAttribute('aria-label', show ? '隐藏密码' : '显示密码');
+  els.loginReveal.title = show ? '隐藏密码' : '显示密码';
+  els.loginPassword.focus();
+});
 
 els.showDone.addEventListener('change', () => {
   state.showDone = els.showDone.checked;
@@ -659,6 +752,7 @@ document.addEventListener('keydown', (event) => {
   if (openDialogs().length) return;
   const tag = document.activeElement?.tagName;
   if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+  if (!canEdit()) return toast('请先登录管理员账号', true);
   const route = currentRoute();
   if (route === 'habits') openHabitDialog(null);
   else if (route === 'todos') openTodoDialog(null);

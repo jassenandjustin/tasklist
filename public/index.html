@@ -18,11 +18,17 @@
           </span>
           <span class="brand-text">每日清单</span>
         </a>
-        <nav class="tabs" aria-label="主导航">
-          <button class="tab is-active" data-go="today">今日</button>
-          <button class="tab" data-go="habits">打卡</button>
-          <button class="tab" data-go="todos">待办</button>
-        </nav>
+        <div class="topbar-right">
+          <nav class="tabs" aria-label="主导航">
+            <button class="tab is-active" data-go="today">今日</button>
+            <button class="tab" data-go="habits">打卡</button>
+            <button class="tab" data-go="todos">待办</button>
+          </nav>
+          <div class="account" id="account">
+            <span class="who" id="account-who">管理员</span>
+            <button class="btn btn-ghost btn-sm" id="logout-btn" type="button">退出</button>
+          </div>
+        </div>
       </div>
     </header>
 
@@ -216,6 +222,29 @@
         <button type="button" class="btn btn-danger" id="confirm-ok">删除</button>
       </footer>
     </dialog>
+
+    <!-- 管理员登录（未设置密码时隐藏整个门禁） -->
+    <div class="gate" id="login-gate" hidden>
+      <form class="gate-card" id="login-form" novalidate>
+        <span class="brand-mark gate-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12.5l5 5L20 6.5" /></svg>
+        </span>
+        <h1>每日清单</h1>
+        <p class="gate-sub">请输入管理员密码后继续</p>
+        <div class="field gate-field">
+          <label for="login-password">密码</label>
+          <div class="password-wrap">
+            <input id="login-password" name="password" type="password" autocomplete="current-password" placeholder="请输入密码" required />
+            <button type="button" class="reveal" id="login-reveal" aria-label="显示密码" title="显示密码">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="2.6"/></svg>
+            </button>
+          </div>
+          <p class="field-error" data-error="password"></p>
+        </div>
+        <button type="submit" class="btn btn-primary gate-submit" id="login-submit">进入</button>
+        <p class="gate-hint" id="login-hint">密码在部署时由 <code>ADMIN_PASSWORD</code> 设置</p>
+      </form>
+    </div>
 
     <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
