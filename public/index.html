@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#6366f1" />
+    <title>每日清单 · 打卡与待办</title>
+    <link rel="icon" type="image/svg+xml" href="/icon.svg" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="topbar-inner">
+        <a class="brand" href="#/today" data-go="today">
+          <span class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12.5l5 5L20 6.5" /></svg>
+          </span>
+          <span class="brand-text">每日清单</span>
+        </a>
+        <nav class="tabs" aria-label="主导航">
+          <button class="tab is-active" data-go="today">今日</button>
+          <button class="tab" data-go="habits">打卡</button>
+          <button class="tab" data-go="todos">待办</button>
+        </nav>
+      </div>
+    </header>
+
+    <main class="page">
+      <!-- ================= 今日 ================= -->
+      <section class="view" id="view-today">
+        <div class="hero">
+          <div class="hero-main">
+            <p class="hero-date" id="hero-date"></p>
+            <h1 class="hero-title" id="hero-title">加载中…</h1>
+            <p class="hero-sub" id="hero-sub"></p>
+          </div>
+          <div class="hero-progress" id="hero-progress">
+            <svg viewBox="0 0 120 120" aria-hidden="true">
+              <circle class="ring-track" cx="60" cy="60" r="50" />
+              <circle class="ring-value" id="ring-value" cx="60" cy="60" r="50" />
+            </svg>
+            <div class="ring-label"><strong id="hero-percent">0%</strong><span>今日完成</span></div>
+          </div>
+        </div>
+
+        <div class="columns">
+          <section class="panel">
+            <header class="panel-head">
+              <div>
+                <h2>待打卡</h2>
+                <p class="panel-sub" id="habit-pending-sub"></p>
+              </div>
+              <button class="btn btn-soft" data-action="add-habit">
+                <span class="plus">+</span> 添加打卡
+              </button>
+            </header>
+            <ul class="list" id="habit-pending-list"></ul>
+            <div class="empty" id="habit-empty" hidden>
+              <span class="empty-emoji">🎉</span>
+              <p>今天的打卡全部完成</p>
+            </div>
+          </section>
+
+          <section class="panel">
+            <header class="panel-head">
+              <div>
+                <h2>待办事项</h2>
+                <p class="panel-sub" id="todo-pending-sub"></p>
+              </div>
+              <button class="btn btn-soft" data-action="add-todo">
+                <span class="plus">+</span> 添加待办
+              </button>
+            </header>
+            <div class="chips" id="todo-home-filter" role="group" aria-label="按类型筛选">
+              <button class="chip is-active" data-filter="all">全部</button>
+              <button class="chip" data-filter="work">工作</button>
+              <button class="chip" data-filter="personal">个人</button>
+            </div>
+            <ul class="list" id="todo-pending-list"></ul>
+            <div class="empty" id="todo-empty" hidden>
+              <span class="empty-emoji">☕</span>
+              <p>没有待办，放松一下</p>
+            </div>
+          </section>
+        </div>
+      </section>
+
+      <!-- ================= 打卡管理 ================= -->
+      <section class="view" id="view-habits" hidden>
+        <header class="view-head">
+          <div>
+            <h1>打卡项目</h1>
+            <p class="view-sub">坚持的每一天都算数，最近的记录一目了然。</p>
+          </div>
+          <button class="btn btn-primary" data-action="add-habit"><span class="plus">+</span> 新建打卡</button>
+        </header>
+        <div class="habit-grid" id="habit-grid"></div>
+        <div class="empty empty-box" id="habit-admin-empty" hidden>
+          <span class="empty-emoji">🌱</span>
+          <p>还没有打卡项目，创建一个开始坚持吧</p>
+          <button class="btn btn-primary" data-action="add-habit">新建打卡</button>
+        </div>
+      </section>
+
+      <!-- ================= 待办管理 ================= -->
+      <section class="view" id="view-todos" hidden>
+        <header class="view-head">
+          <div>
+            <h1>待办事项</h1>
+            <p class="view-sub">工作与个人分开放，事情再多也不慌。</p>
+          </div>
+          <button class="btn btn-primary" data-action="add-todo"><span class="plus">+</span> 新建待办</button>
+        </header>
+        <div class="toolbar">
+          <div class="chips" id="todo-admin-filter" role="group" aria-label="按类型筛选">
+            <button class="chip is-active" data-filter="all">全部</button>
+            <button class="chip" data-filter="work">工作</button>
+            <button class="chip" data-filter="personal">个人</button>
+          </div>
+          <label class="switch">
+            <input type="checkbox" id="show-done" />
+            <span class="switch-track" aria-hidden="true"></span>
+            <span>显示已完成</span>
+          </label>
+        </div>
+        <ul class="table" id="todo-table"></ul>
+        <div class="empty empty-box" id="todo-admin-empty" hidden>
+          <span class="empty-emoji">📝</span>
+          <p>暂无待办事项</p>
+          <button class="btn btn-primary" data-action="add-todo">新建待办</button>
+        </div>
+      </section>
+    </main>
+
+    <!-- 打卡表单 -->
+    <dialog class="dialog" id="habit-dialog">
+      <form method="dialog" id="habit-form" novalidate>
+        <input type="hidden" name="id" value="" />
+        <header class="dialog-head">
+          <h2 id="habit-dialog-title">新建打卡</h2>
+          <button type="button" class="icon-btn" data-close aria-label="关闭">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18" /></svg>
+          </button>
+        </header>
+        <div class="field">
+          <label for="habit-name">打卡名称</label>
+          <input id="habit-name" name="name" maxlength="120" placeholder="例如：早起 / 阅读 30 分钟" autocomplete="off" required />
+          <p class="field-error" data-error="name"></p>
+        </div>
+        <div class="field">
+          <label for="habit-note">备注 <span class="optional">选填</span></label>
+          <textarea id="habit-note" name="note" maxlength="500" rows="2" placeholder="给自己一句鼓励或补充说明"></textarea>
+        </div>
+        <div class="field">
+          <label for="habit-start">起始日期</label>
+          <input id="habit-start" name="start_date" type="date" required />
+          <p class="field-hint">从这天起项目会出现在首页待打卡中。</p>
+          <p class="field-error" data-error="start_date"></p>
+        </div>
+        <footer class="dialog-foot">
+          <button type="button" class="btn btn-ghost" data-close>取消</button>
+          <button type="submit" class="btn btn-primary" id="habit-submit">保存</button>
+        </footer>
+      </form>
+    </dialog>
+
+    <!-- 待办表单 -->
+    <dialog class="dialog" id="todo-dialog">
+      <form method="dialog" id="todo-form" novalidate>
+        <input type="hidden" name="id" value="" />
+        <header class="dialog-head">
+          <h2 id="todo-dialog-title">新建待办</h2>
+          <button type="button" class="icon-btn" data-close aria-label="关闭">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18" /></svg>
+          </button>
+        </header>
+        <div class="field">
+          <label for="todo-title">待办内容</label>
+          <input id="todo-title" name="title" maxlength="120" placeholder="要做什么？" autocomplete="off" required />
+          <p class="field-error" data-error="title"></p>
+        </div>
+        <div class="field">
+          <label>类型</label>
+          <div class="segmented" id="todo-type">
+            <label>
+              <input type="radio" name="type" value="personal" checked />
+              <span>个人</span>
+            </label>
+            <label>
+              <input type="radio" name="type" value="work" />
+              <span>工作</span>
+            </label>
+          </div>
+        </div>
+        <div class="field">
+          <label for="todo-due">完成日期 <span class="optional">选填</span></label>
+          <input id="todo-due" name="due_date" type="date" />
+          <p class="field-hint">留空表示没有固定期限，逾期未完成的待办会被标红。</p>
+        </div>
+        <footer class="dialog-foot">
+          <button type="button" class="btn btn-ghost" data-close>取消</button>
+          <button type="submit" class="btn btn-primary" id="todo-submit">保存</button>
+        </footer>
+      </form>
+    </dialog>
+
+    <!-- 删除确认 -->
+    <dialog class="dialog dialog-sm" id="confirm-dialog">
+      <div class="confirm-body">
+        <h2 id="confirm-title">确认删除？</h2>
+        <p id="confirm-text"></p>
+      </div>
+      <footer class="dialog-foot">
+        <button type="button" class="btn btn-ghost" data-close>取消</button>
+        <button type="button" class="btn btn-danger" id="confirm-ok">删除</button>
+      </footer>
+    </dialog>
+
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+    <script src="/app.js" type="module"></script>
+  </body>
+</html>

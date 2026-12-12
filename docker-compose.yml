@@ -1,0 +1,14 @@
+services:
+  tasklist:
+    build: .
+    container_name: tasklist
+    ports:
+      - "3000:3000"
+    environment:
+      TZ: Asia/Shanghai
+    volumes:
+      - tasklist-data:/data
+    restart: unless-stopped
+
+volumes:
+  tasklist-data:

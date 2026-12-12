@@ -1,0 +1,13 @@
+{
+  "name": "tasklist",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "打卡与待办事项网页应用",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=22.13"
+  }
+}

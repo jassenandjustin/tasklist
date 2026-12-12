@@ -1,0 +1,16 @@
+{
+  "name": "每日清单 · 打卡与待办",
+  "short_name": "每日清单",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f6f6fb",
+  "theme_color": "#6366f1",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}
